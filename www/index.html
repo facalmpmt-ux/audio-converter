@@ -717,14 +717,19 @@ if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){(
     async getFileHandle(n,o){if(o&&o.create)return new NH(this,n);
       const r=await Saf.exists({tree:this.tree,dirs:this.dirs,name:n});
       if(!r.exists){const e=new Error('not found');e.name='NotFoundError';throw e}return new NH(this,n,r.uri,r.size)}}
+  const say=m=>{$('msg').textContent=m;try{alert(m)}catch(e){}};
+  const okP=Capacitor.isPluginAvailable?Capacitor.isPluginAvailable('SafBridge'):true;
+  const badge=document.createElement('div');badge.textContent='APK native: ปลั๊กอินโฟลเดอร์ '+(okP?'✓ พร้อม':'✗ ไม่พบ');
+  badge.style.cssText='position:fixed;left:6px;bottom:6px;z-index:99;font:12px sans-serif;padding:4px 8px;border-radius:8px;background:'+(okP?'#0a5':'#c22')+';color:#fff';badge.onclick=()=>badge.remove();document.body.append(badge);
+  if(!okP)say('ไม่พบปลั๊กอินเลือกโฟลเดอร์ในแอปนี้ — ตรวจว่า workflow มีบรรทัด cp native/... และ build ใหม่แล้ว');
   $('pick').textContent='เลือกโฟลเดอร์';
   $('pick').onclick=async()=>{if(busy)return;
     try{const r=await Saf.pickTree();dir=new ND(r.uri,[],r.name);outSet=true;$('msg').textContent='';showOut();changed()}
-    catch(e){if(String(e.message||e)!=='cancel')$('msg').textContent='เลือกโฟลเดอร์ไม่ได้: '+(e.message||e)}};
+    catch(e){if(String(e.message||e)!=='cancel')say('เลือกโฟลเดอร์ไม่ได้: '+(e.message||e))}};
   $('folder').onclick=async()=>{if(busy)return;
     try{const r=await Saf.pickTree();$('msg').textContent='กำลังสแกนโฟลเดอร์…';await tick();
       const l=await Saf.listAudio({tree:r.uri,name:r.name});
       addList(l.files.map(x=>({f:new NF(x),rel:x.rel})));if(!l.files.length)$('msg').textContent='ไม่พบไฟล์เสียงในโฟลเดอร์นี้'}
-    catch(e){if(String(e.message||e)!=='cancel')$('msg').textContent='สแกนไม่สำเร็จ: '+(e.message||e)}};
+    catch(e){if(String(e.message||e)!=='cancel')say('สแกนไม่สำเร็จ: '+(e.message||e))}};
 })()}
 </script></body></html>
