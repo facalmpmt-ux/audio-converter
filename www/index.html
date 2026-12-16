@@ -620,7 +620,7 @@ function reset(it){
 }
 function stats(){const d=items.filter(i=>i.done&&i.out);$('sN').textContent=d.length;$('sI').textContent=mb(d.reduce((a,i)=>a+i.f.size,0));$('sO').textContent=mb(d.reduce((a,i)=>a+i.out,0))}
 async function analyze(it){
-  const d=await duration(it.f),t=tags(new Uint8Array(await hd(it).arrayBuffer()));
+  const d=await duration(it.f instanceof Blob?it.f:await it.f.blob()),t=tags(new Uint8Array(await hd(it).arrayBuffer()));
   const kb=d&&isFinite(d)?Math.round((it.f.size-(t.pic?t.pic.length:0))*8/d/1000):0;
   const lossless=['wav','flac','aif','aiff'].includes(it.ext);
   const need=kb*(['opus','ogg','m4a','aac','webm','mp4'].includes(it.ext)?1.35:1)*0.95;
@@ -699,4 +699,32 @@ async function run(){
 }
 $('go').onclick=run;
 rb.onclick=()=>{if(busy)return;errs.length=0;$('logtxt').value='';$('log').hidden=true;items.filter(i=>i.failed).forEach(reset);run()};
+
+/* ---- V.2.1 native (APK) ---- */
+if(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()){(()=>{
+  const Saf=Capacitor.registerPlugin('SafBridge'),CH=3*1024*1024;
+  const b64=a=>{let s='';for(let i=0;i<a.length;i+=0x8000)s+=String.fromCharCode.apply(null,a.subarray(i,i+0x8000));return btoa(s)};
+  const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  class NF{constructor(m,a=0,b=m.size){this.m=m;this.a=a;this.b=b;this.name=m.name;this.size=b-a}
+    slice(a,b){return new NF(this.m,this.a+a,Math.min(this.b,this.a+(b===undefined?this.size:b)))}
+    async arrayBuffer(){const out=new Uint8Array(this.size);for(let o=0;o<this.size;o+=CH){const r=await Saf.readChunk({uri:this.m.uri,offset:this.a+o,length:Math.min(CH,this.size-o)});out.set(unb64(r.data),o)}return out.buffer}
+    async blob(){return new Blob([await this.arrayBuffer()])}}
+  class NH{constructor(d,n,uri,size){this.d=d;this.name=n;this.uri=uri;this.size=size||0}
+    async createWritable(){const h=this;let first=true;return{async write(blob){for(let o=0;o<blob.size;o+=CH){const buf=new Uint8Array(await blob.slice(o,o+CH).arrayBuffer());const r=await Saf.writeChunk({tree:h.d.tree,dirs:h.d.dirs,name:h.name,data:b64(buf),first});first=false;h.uri=r.uri;h.size=r.size}},async close(){}}}
+    async getFile(){return new File([await new NF({uri:this.uri,name:this.name,size:this.size}).blob()],this.name)}}
+  class ND{constructor(tree,dirs,name){this.tree=tree;this.dirs=dirs;this.name=name}
+    async getDirectoryHandle(n){return new ND(this.tree,[...this.dirs,n],n)}
+    async getFileHandle(n,o){if(o&&o.create)return new NH(this,n);
+      const r=await Saf.exists({tree:this.tree,dirs:this.dirs,name:n});
+      if(!r.exists){const e=new Error('not found');e.name='NotFoundError';throw e}return new NH(this,n,r.uri,r.size)}}
+  $('pick').textContent='เลือกโฟลเดอร์';
+  $('pick').onclick=async()=>{if(busy)return;
+    try{const r=await Saf.pickTree();dir=new ND(r.uri,[],r.name);outSet=true;$('msg').textContent='';showOut();changed()}
+    catch(e){if(String(e.message||e)!=='cancel')$('msg').textContent='เลือกโฟลเดอร์ไม่ได้: '+(e.message||e)}};
+  $('folder').onclick=async()=>{if(busy)return;
+    try{const r=await Saf.pickTree();$('msg').textContent='กำลังสแกนโฟลเดอร์…';await tick();
+      const l=await Saf.listAudio({tree:r.uri,name:r.name});
+      addList(l.files.map(x=>({f:new NF(x),rel:x.rel})));if(!l.files.length)$('msg').textContent='ไม่พบไฟล์เสียงในโฟลเดอร์นี้'}
+    catch(e){if(String(e.message||e)!=='cancel')$('msg').textContent='สแกนไม่สำเร็จ: '+(e.message||e)}};
+})()}
 </script></body></html>
