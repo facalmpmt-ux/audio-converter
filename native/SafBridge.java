@@ -2,6 +2,12 @@ package com.apinan.audioconverter;
 
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import androidx.core.content.ContextCompat;
 import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
@@ -203,5 +209,51 @@ public class SafBridge extends Plugin {
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
         }
+    }
+
+    private void svc(PluginCall call, String act) {
+        try {
+            Intent i = new Intent(getContext(), ConvertService.class);
+            i.setAction(act);
+            i.putExtra("text", call.getString("text", ""));
+            if ("finish".equals(act)) getContext().startService(i);
+            else ContextCompat.startForegroundService(getContext(), i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod public void startService(PluginCall call) { svc(call, "start"); }
+    @PluginMethod public void updateService(PluginCall call) { svc(call, "update"); }
+    @PluginMethod public void finishService(PluginCall call) { svc(call, "finish"); }
+
+    @PluginMethod
+    public void batteryStatus(PluginCall call) {
+        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        JSObject o = new JSObject();
+        o.put("ignoring", Build.VERSION.SDK_INT < 23 || pm.isIgnoringBatteryOptimizations(getContext().getPackageName()));
+        call.resolve(o);
+    }
+
+    @PluginMethod
+    public void requestBattery(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void askNotify(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 && getActivity().checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
+                getActivity().requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1001);
+        } catch (Exception e) { }
+        call.resolve();
     }
 }
