@@ -20,7 +20,8 @@ jobs:
       - name: Create Android project
         run: |
           npx cap add android
-          cp native/SafBridge.java native/MainActivity.java android/app/src/main/java/com/apinan/audioconverter/
+          cp native/*.java android/app/src/main/java/com/apinan/audioconverter/
+          python3 native/patch_manifest.py
           npx cap sync android
       - name: Build debug APK
         working-directory: android
